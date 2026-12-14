@@ -10,7 +10,6 @@ import (
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/p2p/discovery/mdns"
-	"github.com/multiformats/go-multiaddr"
 )
 
 type Node struct {
@@ -82,31 +81,4 @@ func (n *Node) Close() error {
 		log.Printf("failed to close mDNS service: %v", err)
 	}
 	return n.Host.Close()
-}
-
-func (n *Node) PeerInfo() peer.AddrInfo {
-	return peer.AddrInfo{
-		ID:    n.Host.ID(),
-		Addrs: n.Host.Addrs(),
-	}
-}
-
-func (n *Node) ConnectToPeer(ctx context.Context, peerInfo *peer.AddrInfo) error {
-	log.Printf("connecting to peer %s", peerInfo.ID)
-	if err := n.Host.Connect(ctx, *peerInfo); err != nil {
-		return fmt.Errorf("failed connection to peer: %w", err)
-	}
-
-	log.Printf("connected to peer %s", peerInfo.ID)
-
-	return nil
-}
-
-func ParseMultiaddr(addrStr string) (*peer.AddrInfo, error) {
-	maddr, err := multiaddr.NewMultiaddr(addrStr)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse multiaddr: %w", err)
-	}
-
-	return peer.AddrInfoFromP2pAddr(maddr)
 }

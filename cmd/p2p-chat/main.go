@@ -16,27 +16,32 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		fmt.Fprintf(os.Stderr, "p2p-chat: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	listenPort := flag.Int("port", 9000, "port listen on")
 	roomName := flag.String("room", "room-1", "room/topic name to join")
 	userName := flag.String("name", "", "username (optional)")
 	flag.Parse()
 
-	log.Println("starting P2P chat")
-
 	logFile, err := setupLogging()
 	if err != nil {
-		fmt.Printf("failed to open log file: %v", err)
-		os.Exit(1)
+		return fmt.Errorf("failed to open log file: %w", err)
 	}
 	defer logFile.Close()
+
+	log.Println("starting P2P chat")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	node, err := p2p.NewNode(ctx, *listenPort)
 	if err != nil {
-		fmt.Printf("failed to create p2p node: %v", err)
-		log.Fatalf("failed to create p2p node: %v", err)
+		return fmt.Errorf("failed to create p2p node: %w", err)
 	}
 	defer node.Close()
 
@@ -60,7 +65,7 @@ func main() {
 		safePrint("\n%s\n> ", chatMsg)
 	})
 	if err != nil {
-		log.Fatalf("failed to join room: %v", err)
+		return fmt.Errorf("failed to join room: %w", err)
 	}
 
 	joinMsg := chat.NewSystem(fmt.Sprintf("peer %s joined the room", displayName))
@@ -77,7 +82,7 @@ func main() {
 		for scanner.Scan() {
 			text := scanner.Text()
 			if text == "" {
-				fmt.Print("> ")
+				safePrint("> ")
 				continue
 			}
 
@@ -99,12 +104,14 @@ func main() {
 		if err := scanner.Err(); err != nil {
 			log.Printf("error reading stdin: %v", err)
 		}
+
+		close(quit)
 	}()
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
 
-	log.Println("daemon is running, press Ctrl+C to stop")
+	log.Println("p2p-chat is running, press Ctrl+C to stop")
 
 	select {
 	case <-sigCh:
@@ -121,11 +128,12 @@ func main() {
 	}
 
 	cancel()
-	fmt.Println("bye!")
+	safePrint("bye!\n")
+	return nil
 }
 
 func setupLogging() (*os.File, error) {
-	logFile, err := os.OpenFile("daemon.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	logFile, err := os.OpenFile("p2p-chat.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
 		return nil, err
 	}
@@ -138,6 +146,9 @@ func setupLogging() (*os.File, error) {
 func resolveDisplayName(userName, peerID string) string {
 	if userName != "" {
 		return userName
+	}
+	if len(peerID) <= 6 {
+		return peerID
 	}
 	return peerID[len(peerID)-6:]
 }
