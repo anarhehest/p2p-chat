@@ -59,3 +59,30 @@ func TestDisplay(t *testing.T) {
 		t.Fatalf("Display() = %q, want %q", got, want)
 	}
 }
+
+func TestShortPeerID(t *testing.T) {
+	tests := []struct {
+		id   string
+		want string
+	}{
+		{id: "abcdefghij", want: "efghij"},
+		{id: "abcdef", want: "abcdef"},
+		{id: "abc", want: "abc"},
+		{id: "", want: ""},
+	}
+
+	for _, tt := range tests {
+		if got := ShortPeerID(tt.id); got != tt.want {
+			t.Fatalf("ShortPeerID(%q) = %q, want %q", tt.id, got, tt.want)
+		}
+	}
+}
+
+func TestPeerList(t *testing.T) {
+	if got := PeerList(nil); got != "peers in room: none" {
+		t.Fatalf("PeerList(nil) = %q", got)
+	}
+	if got := PeerList([]string{"abcdefghij", "123456"}); got != "peers in room: 2 (efghij, 123456)" {
+		t.Fatalf("PeerList() = %q", got)
+	}
+}

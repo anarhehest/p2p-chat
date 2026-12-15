@@ -30,7 +30,9 @@ func NewPubSubManager(ctx context.Context, h host.Host) (*PubSubManager, error) 
 	}, nil
 }
 
-func (m *PubSubManager) JoinTopic(ctx context.Context, topicName string, handler func(msg []byte)) error {
+// JoinTopic subscribes to topicName and invokes handler for every message
+// from other peers; from is the authenticated author of the message.
+func (m *PubSubManager) JoinTopic(ctx context.Context, topicName string, handler func(from peer.ID, msg []byte)) error {
 	if _, exists := m.topics[topicName]; exists {
 		return fmt.Errorf("already joined topic %s", topicName)
 	}
@@ -54,7 +56,7 @@ func (m *PubSubManager) JoinTopic(ctx context.Context, topicName string, handler
 	return nil
 }
 
-func (m *PubSubManager) listenForMessages(ctx context.Context, sub *pubsub.Subscription, handler func(msg []byte)) {
+func (m *PubSubManager) listenForMessages(ctx context.Context, sub *pubsub.Subscription, handler func(from peer.ID, msg []byte)) {
 	for {
 		msg, err := sub.Next(ctx)
 		if err != nil {
@@ -72,8 +74,18 @@ func (m *PubSubManager) listenForMessages(ctx context.Context, sub *pubsub.Subsc
 		log.Printf("received message on topic %s from %s: %s",
 			*msg.Topic, msg.GetFrom(), string(msg.Data))
 
-		handler(msg.Data)
+		handler(msg.GetFrom(), msg.Data)
 	}
+}
+
+// TopicPeers returns the peers currently subscribed to topicName.
+func (m *PubSubManager) TopicPeers(topicName string) ([]peer.ID, error) {
+	topic, exists := m.topics[topicName]
+	if !exists {
+		return nil, fmt.Errorf("not joined topic %s", topicName)
+	}
+
+	return topic.ListPeers(), nil
 }
 
 func (m *PubSubManager) Publish(ctx context.Context, topicName string, data interface{}) error {
